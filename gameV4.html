@@ -1,0 +1,899 @@
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0;}
+  :root{--red:#CC0000;--yellow:#FFCC00;--blue:#3B4CCA;--dark:#1a1a2e;--panel:#16213e;--green:#00b894;}
+  html,body{width:100%;height:100%;background:var(--dark);color:#fff;font-family:'Press Start 2P',monospace;overflow:hidden;}
+  #app{width:100vw;height:100vh;position:relative;overflow:hidden;background:var(--dark);}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;}
+  .screen.active{display:flex;}
+
+  #intro-screen{align-items:center;justify-content:center;background:#0f3460;}
+  .pokeball-deco{width:70px;height:70px;border-radius:50%;background:linear-gradient(180deg,var(--red) 50%,#fff 50%);border:4px solid #000;position:relative;margin:16px auto;animation:spin 3s linear infinite;}
+  .pokeball-deco::after{content:'';position:absolute;width:18px;height:18px;background:#fff;border-radius:50%;border:4px solid #000;top:50%;left:50%;transform:translate(-50%,-50%);}
+  .btn-start{background:var(--yellow);color:#000;border:3px solid #000;padding:11px 26px;font-family:'Press Start 2P';font-size:9px;cursor:pointer;animation:blink 1s step-end infinite;margin-top:18px;}
+  .btn-start:hover{background:#fff;}
+
+  #select-screen{background:var(--dark);}
+  .sel-header{background:var(--red);padding:9px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:4px solid #000;}
+  .sel-header h2{font-size:7px;color:#fff;}
+  .sel-count{font-size:6px;color:var(--yellow);}
+  .pokemon-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:7px;flex:1;overflow-y:auto;}
+  .poke-card{background:var(--panel);border:2px solid #333;border-radius:4px;padding:4px;cursor:pointer;text-align:center;transition:all 0.15s;position:relative;}
+  .poke-card:hover{border-color:var(--yellow);transform:translateY(-2px);}
+  .poke-card.selected{border-color:var(--yellow);background:#1a3a1a;box-shadow:0 0 8px var(--yellow);}
+  .poke-card.selected::after{content:'✓';position:absolute;top:2px;right:4px;color:var(--yellow);font-family:monospace;font-size:10px;}
+  .poke-sprite{font-size:69px;display:block;line-height:1.2;}
+  .poke-name{font-size:10px;color:#ccc;margin-top:45px;display:block;}
+  .type-badge{display:inline-block;padding:1px 3px;border-radius:2px;font-size:7px;margin-top:2px;}
+  .sel-footer{background:var(--panel);border-top:3px solid #000;padding:10px 11px;display:flex;align-items:center;justify-content:space-between;}
+  .selected-preview{display:flex;gap:5px;}
+  .preview-slot{width:26px;height:26px;border:2px dashed #444;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+  .preview-slot.filled{border-color:var(--yellow);border-style:solid;}
+  .btn-fight{background:var(--red);color:#fff;border:3px solid #000;padding:7px 14px;font-family:'Press Start 2P';font-size:8px;cursor:pointer;opacity:0.4;pointer-events:none;}
+  .btn-fight.ready{opacity:1;pointer-events:all;animation:pulse 1s ease-in-out infinite;}
+
+  #battle-screen{background:#7ec8e3;height:100vh;}
+  .battle-arena{flex:1;position:relative;background:linear-gradient(180deg,#7ec8e3 0%,#7ec8e3 54%,#76b947 54%,#4a8f3f 100%);overflow:hidden;min-height:0;}
+  .gym-floor{position:absolute;bottom:0;left:0;right:0;height:46%;background:repeating-linear-gradient(90deg,#5b8c3a 0,#5b8c3a 20px,#4a7a2e 20px,#4a7a2e 40px);}
+  .gym-label{position:absolute;top:8px;left:50%;transform:translateX(-50%);font-size:7px;color:rgba(255,255,255,0.55);}
+
+  .enemy-area{position:absolute;top:146px;right:299px;display:flex;flex-direction:column;align-items:flex-end;}
+  .enemy-card{background:rgba(0,0,0,0.80);border:2px solid #000;border-radius:4px;padding:6px 9px;width:196px;margin-bottom:5px;}
+  .name-row{display:flex;align-items:center;justify-content:space-between;}
+  .enemy-name-txt{font-size:7px;color:var(--yellow);}
+  .enemy-lv-txt{font-size:6px;color:#aaa;}
+  .type-row{margin-top:3px;display:flex;gap:3px;align-items:center;flex-wrap:wrap;}
+  .e-type-badge{font-size:5px;padding:1px 4px;border-radius:2px;}
+  .e-stat-row{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:4px;}
+  .e-stat{font-size:5px;color:#bbb;}
+  .e-stat span{color:#fff;}
+  .hp-wrap{background:#333;height:6px;border-radius:3px;margin-top:4px;overflow:hidden;}
+  .hp-bar{height:100%;border-radius:3px;transition:width 0.5s ease;}
+  .effectiveness-row{margin-top:4px;font-size:5px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+  .eff-label{color:#999;}
+  .eff-badge{padding:1px 4px;border-radius:2px;font-size:5px;font-weight:bold; margin: 5px;}
+  .eff-super{background:#00b89433;color:#00e5a0;border:1px solid #00b89466; margin: 5px}
+  .eff-weak{background:#e1705533;color:#ff8c69;border:1px solid #e1705566; margin: 5px}
+  .eff-immune{background:#33333399;color:#999;border:1px solid #555; margin: 5px}
+  .enemy-sprite{font-size:68px;line-height:1;filter:drop-shadow(2px 4px 6px rgba(0,0,0,0.5));}
+  .enemy-sprite.shake{animation:shake 0.5s ease;}
+  .enemy-sprite.faint{animation:faint 0.6s ease forwards;}
+
+  .player-area{position:absolute;bottom:98px;left:186px;display:flex;flex-direction:column;}
+  .player-card{background:rgba(0,0,0,0.80);border:2px solid #000;border-radius:4px;padding:6px 9px;width:178px;margin-top:5px;}
+  .player-name-txt{font-size:7px;color:#7ef;}
+  .player-lv-txt{font-size:6px;color:#aaa;}
+  .player-sprite{font-size:76px;line-height:1;filter:drop-shadow(2px 4px 8px rgba(0,0,0,0.6));}
+  .player-sprite.attack{animation:attackAnim 0.4s ease;}
+  .player-sprite.faint{animation:faint 0.6s ease forwards;}
+
+  .side-buttons{position:absolute;top:50%;right:12px;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;z-index:5;}
+  .side-btn{background:rgba(0,0,0,0.82);border:2px solid #555;border-radius:6px;color:#fff;font-family:'Press Start 2P';font-size:10px;padding:12px 8px;cursor:pointer;text-align:center;width:76px;line-height:1.6;transition:all 0.15s;}
+  .side-btn:hover:not(:disabled){border-color:var(--yellow);background:rgba(30,30,0,0.9);}
+  .side-btn:disabled{opacity:0.28;cursor:not-allowed;}
+  .side-btn .sb-icon{font-size:22px;display:block;margin-bottom:5px;}
+  .side-btn.run-btn{border-color:#e17055;}
+  .side-btn.run-btn:hover:not(:disabled){border-color:#ff6b4a;background:rgba(40,10,0,0.9);}
+
+  /* INVENTORY PANEL */
+  .inventory-panel{background:var(--panel);border-left:3px solid #000;padding:7px 8px;width:130px;display:flex;flex-direction:column;overflow:hidden;}
+  .inv-title{font-size:7px;color:var(--yellow);text-align:center;border-bottom:1px solid #333;padding-bottom:4px;margin-bottom:6px;letter-spacing:1px;}
+  .inv-items{display:flex;flex-direction:column;gap:4px;align-items:center;overflow-y:auto;flex:1;}
+  .inv-item{background:#1a1a2e;border:2px solid #444;border-radius:4px;padding:5px 7px;cursor:pointer;text-align:center;width:100%;transition:all 0.15s;position:relative;display:flex;align-items:center;gap:6px;}
+  .inv-item:hover:not(.depleted):not(.locked){border-color:var(--yellow);background:#1a2a1a;}
+  .inv-item.depleted{opacity:0.3;cursor:not-allowed;filter:grayscale(1);}
+  .inv-item.locked{opacity:0.4;cursor:not-allowed;}
+  .inv-item .ii-icon{font-size:18px;display:block;flex-shrink:0;}
+  .inv-item .ii-name{font-size:6px;color:#ccc;display:block;flex:1;text-align:left;}
+  .inv-item .ii-count{font-size:7px;color:var(--yellow);display:block;font-weight:bold;flex-shrink:0;}
+  .inv-item .ii-count.low{color:#e17055;}
+  .inv-item-tooltip{display:none;position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);background:#000;border:1px solid #555;border-radius:3px;padding:4px 6px;font-size:5px;color:#fff;white-space:nowrap;z-index:30;pointer-events:none;}
+  .inv-item:hover .inv-item-tooltip{display:block;}
+  @keyframes healPop{0%{opacity:1;transform:scale(1)}60%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(0.8) translateY(-20px)}}
+  .heal-popup{position:absolute;font-family:'Press Start 2P';font-size:8px;color:#00e5a0;pointer-events:none;animation:healPop 1s ease forwards;z-index:30;}
+
+  .battle-ui{background:var(--dark);border-top:4px solid #000;display:flex;height:27vh;min-height:150px;max-height:220px;}
+  .battle-left{flex:1;display:flex;flex-direction:column;border-right:3px solid #000;}
+  .team-strip{display:flex;gap:4px;padding:5px 8px;background:#111;border-bottom:2px solid #333;}
+  .team-dot{width:27px;height:27px;border-radius:50%;border:2px solid #555;display:flex;align-items:center;justify-content:center;font-size:15px;}
+  .team-dot.alive{border-color:var(--green);}
+  .team-dot.fainted{opacity:0.28;filter:grayscale(1);}
+  .team-dot.active{border-color:var(--yellow);box-shadow:0 0 6px var(--yellow);}
+  .battle-msg{flex:1;padding:10px 14px;font-size:7px;color:#fff;line-height:2;display:flex;flex-direction:column;justify-content:flex-end;}
+  .msg-line{opacity:0;animation:fadeIn 0.3s ease forwards;}
+  .battle-actions{width:580px;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:7px;background:var(--panel);}
+  .battle-actions.hidden{display:none;}
+  .move-btn{background:#2a2a2a;border:2px solid #555;color:#fff;font-family:'Press Start 2P';font-size:9px;padding:6px 3px;cursor:pointer;border-radius:2px;text-align:center;line-height:1.5;position:relative;}
+  .move-btn:hover{background:#444;border-color:var(--yellow);}
+  .move-type-line{display:block;font-size:7px;opacity:0.7;margin-top:1px;}
+  .move-eff-line{display:block;font-size:4px;margin-top:1px;font-weight:bold;}
+
+  .switch-panel{position:absolute;inset:0;background:rgba(0,0,0,0.9);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:10;}
+  .switch-panel.visible{display:flex;}
+  .switch-panel h3{font-size:8px;color:var(--yellow);margin-bottom:12px;}
+  .switch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .switch-btn{background:var(--panel);border:2px solid #444;border-radius:4px;padding:8px;cursor:pointer;text-align:center;font-family:'Press Start 2P';color:#fff;}
+  .switch-btn:hover:not(:disabled){border-color:var(--yellow);}
+  .switch-btn:disabled{opacity:0.3;cursor:not-allowed;}
+
+  #result-screen{align-items:center;justify-content:center;flex-direction:column;}
+  #result-screen.victory{background:#0a200a;}
+  #result-screen.defeat{background:#200a0a;}
+  .result-trophy{font-size:60px;animation:bounce 0.6s ease infinite alternate;}
+  .result-title{font-size:16px;margin:14px 0 7px;color:var(--yellow);text-shadow:3px 3px 0 #000;}
+  .result-sub{font-size:7px;color:#aaa;margin-bottom:22px;text-align:center;line-height:2.4;}
+  .btn-again{background:var(--blue);color:#fff;border:3px solid #000;padding:11px 22px;font-family:'Press Start 2P';font-size:7px;cursor:pointer;}
+  .btn-again:hover{background:#2a3caa;}
+
+  .dmg-popup{position:absolute;font-family:'Press Start 2P';font-size:9px;font-weight:bold;pointer-events:none;animation:popUp 0.9s ease forwards;z-index:20;}
+  @keyframes popUp{0%{opacity:1;transform:translateY(0) scale(1)}60%{opacity:1;transform:translateY(-30px) scale(1.2)}100%{opacity:0;transform:translateY(-55px) scale(0.8)}}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  @keyframes blink{50%{opacity:0}}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(204,0,0,0.7)}50%{box-shadow:0 0 0 8px rgba(204,0,0,0)}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  @keyframes attackAnim{0%{transform:translateX(0)}50%{transform:translateX(55px) scale(1.1)}100%{transform:translateX(0)}}
+  @keyframes faint{to{transform:translateY(80px) rotate(20deg);opacity:0}}
+  @keyframes fadeIn{to{opacity:1}}
+  @keyframes bounce{from{transform:translateY(0)}to{transform:translateY(-12px)}}
+  @keyframes flash{0%,100%{filter:none}50%{filter:brightness(3.5)}}
+  @keyframes flashSuper{0%,100%{filter:none}25%{filter:brightness(4) sepia(1) hue-rotate(60deg)}75%{filter:brightness(3)}}
+  .flash{animation:flash 0.2s ease 3;}
+  .flash-super{animation:flashSuper 0.25s ease 4;}
+
+  /* ===== GYM SELECT SCREEN ===== */
+  #gym-screen{background:linear-gradient(180deg,#0f0c29,#302b63,#24243e);align-items:center;justify-content:flex-start;overflow-y:auto;}
+  .gym-screen-header{text-align:center;padding:28px 16px 16px;width:100%;}
+  .gym-screen-header h1{font-size:11px;color:var(--yellow);text-shadow:3px 3px 0 #000;letter-spacing:2px;}
+  .gym-screen-header p{font-size:6px;color:#aaa;margin-top:8px;line-height:2;}
+  .gym-cards-row{display:flex;gap:18px;padding:10px 28px 28px;justify-content:center;flex-wrap:wrap;width:100%;}
+  .gym-card{background:rgba(0,0,0,0.55);border:3px solid #444;border-radius:10px;padding:20px 16px;cursor:pointer;text-align:center;width:260px;transition:all 0.2s;position:relative;overflow:hidden;}
+  .gym-card::before{content:'';position:absolute;inset:0;opacity:0.08;transition:opacity 0.2s;}
+  .gym-card:hover{transform:translateY(-5px);box-shadow:0 10px 30px rgba(0,0,0,0.6);}
+  .gym-card:hover::before{opacity:0.18;}
+  .gym-card-badge{font-size:52px;display:block;margin-bottom:8px;filter:drop-shadow(0 0 12px currentColor);}
+  .gym-card-name{font-size:9px;color:#fff;letter-spacing:1px;}
+  .gym-card-leader{font-size:6px;color:#bbb;margin-top:6px;}
+  .gym-card-type{font-size:6px;margin-top:5px;padding:2px 8px;border-radius:3px;display:inline-block;}
+  .gym-card-desc{font-size:5px;color:#999;margin-top:8px;line-height:2;min-height:24px;}
+  .gym-card-team{display:flex;gap:5px;justify-content:center;margin-top:10px;flex-wrap:wrap;}
+  .gym-mini-sprite{font-size:18px;background:rgba(255,255,255,0.06);border-radius:4px;padding:2px 4px;}
+  /* per-gym accent colors */
+  .gym-electric{border-color:#fdcb6e;} .gym-electric::before{background:radial-gradient(circle,#fdcb6e,transparent);}
+  .gym-electric:hover{box-shadow:0 10px 30px #fdcb6e44;}
+  .gym-fire{border-color:#e17055;} .gym-fire::before{background:radial-gradient(circle,#e17055,transparent);}
+  .gym-fire:hover{box-shadow:0 10px 30px #e1705544;}
+  .gym-water{border-color:#74b9ff;} .gym-water::before{background:radial-gradient(circle,#74b9ff,transparent);}
+  .gym-water:hover{box-shadow:0 10px 30px #74b9ff44;}
+  .gym-back-btn{background:transparent;border:2px solid #555;color:#aaa;font-family:'Press Start 2P';font-size:6px;padding:7px 14px;cursor:pointer;margin-bottom:18px;}
+  .gym-back-btn:hover{border-color:#fff;color:#fff;}
+</style>
+
+<div id="app">
+
+  <div id="intro-screen" class="screen active">
+    <div style="text-align:center;">
+      <div class="pokeball-deco"></div>
+      <div style="font-size:26px;color:var(--yellow);text-shadow:4px 4px 0 var(--red),-1px -1px 0 #000;">POKÉMON</div>
+      <div style="font-size:8px;color:var(--yellow);margin-top:6px;">GINÁSIO CHALLENGER</div>
+      <div style="font-size:8px;color:#666;margin-top:6px;">Lute com toda sua força!</div>
+      <button class="btn-start" onclick="showGymSelect()">▶ INICIAR</button>
+    </div>
+  </div>
+
+  <!-- GYM SELECT SCREEN -->
+  <div id="gym-screen" class="screen">
+    <div class="gym-screen-header">
+      <div class="pokeball-deco" style="width:44px;height:44px;margin:0 auto 12px;"></div>
+      <h1>🏟 ESCOLHA O GINÁSIO</h1>
+      <p>Cada ginásio tem seu Líder e seus desafios.<br>Escolha com sabedoria, Treinador!</p>
+    </div>
+    <div class="gym-cards-row" id="gym-cards-row">
+      <!-- preenchido por JS -->
+    </div>
+    <button class="gym-back-btn" onclick="showIntro()">← VOLTAR</button>
+  </div>
+
+  <div id="select-screen" class="screen">
+    <div class="sel-header">
+      <h2>🔍 ESCOLHA SUA EQUIPE</h2>
+      <span class="sel-count" id="count-display">0 / 6 selecionados</span>
+    </div>
+    <div class="pokemon-grid" id="pokemon-grid"></div>
+    <div class="sel-footer">
+      <div>
+        <div style="font-size:8px;color:#aaa;margin-bottom:4px;">EQUIPE:</div>
+        <div class="selected-preview" id="selected-preview">
+          <div class="preview-slot" id="slot-0"></div><div class="preview-slot" id="slot-1"></div>
+          <div class="preview-slot" id="slot-2"></div><div class="preview-slot" id="slot-3"></div>
+          <div class="preview-slot" id="slot-4"></div><div class="preview-slot" id="slot-5"></div>
+        </div>
+      </div>
+      <button class="btn-fight" id="btn-fight" onclick="startBattle()">⚔ BATALHAR!</button>
+    </div>
+  </div>
+
+  <div id="battle-screen" class="screen">
+    <div class="battle-arena" id="battle-arena">
+      <div class="gym-floor"></div>
+      <div class="gym-label">⚡ GINÁSIO DE VERMILION ⚡</div>
+
+      <div class="enemy-area">
+        <div class="enemy-card">
+          <div class="name-row">
+            <span class="enemy-name-txt" id="enemy-name">RAICHU</span>
+            <span class="enemy-lv-txt" id="enemy-lv">Nv.50</span>
+          </div>
+          <div class="type-row">
+            <span class="e-type-badge" id="enemy-type-badge">Elétrico</span>
+          </div>
+          <div class="e-stat-row">
+            <div class="e-stat">ATK: <span id="e-atk">—</span></div>
+            <div class="e-stat">DEF: <span id="e-def">—</span></div>
+          </div>
+          <div style="font-size:5px;color:#999;margin-top:3px;" id="enemy-hp-text">HP: —</div>
+          <div class="hp-wrap"><div class="hp-bar" id="enemy-hp-bar" style="width:100%;background:var(--green)"></div></div>
+          <div class="effectiveness-row" id="effectiveness-row">
+            <span class="eff-label">Efetividade:</span>
+            <span id="eff-display" style="font-size:5px;color:#aaa;">—</span>
+          </div>
+          <div style="font-size:5px;color:#777;margin-top:3px;" id="enemy-move-hint">Último golpe: —</div>
+        </div>
+        <div class="enemy-sprite" id="enemy-sprite">⚡</div>
+      </div>
+
+      <div class="player-area">
+        <div class="player-sprite" id="player-sprite">🔥</div>
+        <div class="player-card">
+          <div class="name-row">
+            <span class="player-name-txt" id="player-name">—</span>
+            <span class="player-lv-txt" id="player-lv">Nv.—</span>
+          </div>
+          <div style="font-size:5px;color:#999;margin-top:3px;" id="player-hp-text">HP: —</div>
+          <div class="hp-wrap"><div class="hp-bar" id="player-hp-bar" style="width:100%;background:var(--green)"></div></div>
+        </div>
+      </div>
+
+      <div class="side-buttons" id="side-buttons">
+        <button class="side-btn" id="btn-switch" onclick="openSwitch(false)" disabled>
+          <span class="sb-icon">🔄</span>TROCAR
+        </button>
+        <button class="side-btn run-btn" id="btn-run" onclick="tryRun()" disabled>
+          <span class="sb-icon">🏃</span>FUGIR
+        </button>
+      </div>
+
+
+
+      <div class="switch-panel" id="switch-panel">
+        <h3 id="switch-title">TROCAR POKÉMON</h3>
+        <div class="switch-grid" id="switch-grid"></div>
+      </div>
+    </div>
+
+    <div class="battle-ui">
+      <div class="battle-left">
+        <div class="team-strip" id="team-strip"></div>
+        <div class="battle-msg" id="battle-msg"></div>
+      </div>
+      <div class="battle-actions" id="battle-actions">
+        <button class="move-btn" id="m0" onclick="useMove(0)"></button>
+        <button class="move-btn" id="m1" onclick="useMove(1)"></button>
+        <button class="move-btn" id="m2" onclick="useMove(2)"></button>
+        <button class="move-btn" id="m3" onclick="useMove(3)"></button>
+      </div>
+      <div class="inventory-panel" id="inventory-panel">
+        <div class="inv-title">🎒 MOCHILA</div>
+        <div class="inv-items" id="inv-items"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="result-screen" class="screen">
+    <div class="result-trophy" id="result-trophy">🏆</div>
+    <div class="result-title" id="result-title">VITÓRIA!</div>
+    <div class="result-sub" id="result-sub"></div>
+    <button class="btn-again" onclick="showIntro()">↩ JOGAR NOVAMENTE</button>
+  </div>
+
+</div>
+
+<script>
+/* ===== TABELA DE TIPOS (baseada na imagem) =====
+   typeChart[atacante][defensor] = multiplicador
+   2 = super eficaz, 0.5 = não muito eficaz, 0 = imune, 1 = normal
+*/
+const typeChart = {
+  'Aço':      {'Gelo':2,'Pedra':2,'Fada':2,'Fogo':0.5,'Água':0.5,'Elétrico':0.5,'Aço':0.5},
+  'Água':     {'Fogo':2,'Terra':2,'Pedra':2,'Água':0.5,'Planta':0.5,'Dragão':0.5},
+  'Dragão':   {'Dragão':2,'Aço':0.5,'Fada':0},
+  'Elétrico': {'Água':2,'Voador':2,'Terra':0,'Elétrico':0.5,'Planta':0.5,'Dragão':0.5},
+  'Fada':     {'Dragão':2,'Lutador':2,'Sombrio':2,'Aço':0.5,'Veneno':0.5,'Fogo':0.5},
+  'Fantasma': {'Fantasma':2,'Psíquico':2,'Normal':0,'Sombrio':0.5},
+  'Fogo':     {'Gelo':2,'Planta':2,'Inseto':2,'Aço':2,'Água':0.5,'Pedra':0.5,'Fogo':0.5,'Dragão':0.5},
+  'Gelo':     {'Dragão':2,'Voador':2,'Terra':2,'Planta':2,'Aço':0.5,'Fogo':0.5,'Água':0.5,'Gelo':0.5},
+  'Inseto':   {'Planta':2,'Psíquico':2,'Sombrio':2,'Fogo':0.5,'Voador':0.5,'Lutador':0.5},
+  'Lutador':  {'Normal':2,'Pedra':2,'Aço':2,'Gelo':2,'Sombrio':2,'Veneno':0.5,'Voador':0.5,'Psíquico':0.5,'Inseto':0.5,'Fada':0.5,'Fantasma':0},
+  'Normal':   {'Pedra':0.5,'Aço':0.5,'Fantasma':0},
+  'Pedra':    {'Fogo':2,'Gelo':2,'Inseto':2,'Voador':2,'Lutador':0.5,'Terra':0.5,'Aço':0.5},
+  'Planta':   {'Água':2,'Terra':2,'Pedra':2,'Fogo':0.5,'Planta':0.5,'Veneno':0.5,'Voador':0.5,'Inseto':0.5,'Dragão':0.5,'Aço':0.5},
+  'Psíquico': {'Lutador':2,'Veneno':2,'Psíquico':0.5,'Aço':0.5,'Sombrio':0},
+  'Sombrio':  {'Fantasma':2,'Psíquico':2,'Sombrio':0.5,'Lutador':0.5,'Fada':0.5},
+  'Terra':    {'Aço':2,'Elétrico':2,'Fogo':2,'Veneno':2,'Pedra':2,'Planta':0.5,'Inseto':0.5,'Voador':0},
+  'Veneno':   {'Planta':2,'Fada':2,'Pedra':0.5,'Terra':0.5,'Fantasma':0.5,'Veneno':0.5},
+  'Voador':   {'Planta':2,'Lutador':2,'Inseto':2,'Elétrico':0.5,'Pedra':0.5,'Aço':0.5},
+};
+
+function getEffectiveness(moveType, defenderTypes) {
+  let mult = 1;
+  defenderTypes.forEach(dt => {
+    const row = typeChart[moveType];
+    if (row && row[dt] !== undefined) mult *= row[dt];
+  });
+  return mult;
+}
+
+function parseTypes(typeStr) {
+  return typeStr.split('/').map(t => t.trim());
+}
+
+const typeColors={
+  'Fogo':'#e17055','Água':'#74b9ff','Planta':'#00b894','Elétrico':'#fdcb6e',
+  'Fantasma':'#6c5ce7','Dragão':'#fd79a8','Lutador':'#ff6b81','Psíquico':'#a29bfe',
+  'Rocha':'#808080','Pedra':'#b2bec3','Terra':'#d4ac6e','Gelo':'#81ecec',
+  'Normal':'#dfe6e9','Aço':'#95a5a6','Veneno':'#a55eea','Voador':'#7ed6df',
+  'Fada':'#ff85c2','Sombrio':'#636e72','Inseto':'#a3cb38',
+};
+
+/* ===== GYMS DATA ===== */
+const GYMS = [
+  {
+    id: 'electric',
+    name: 'GINÁSIO DE VERMILION',
+    cssClass: 'gym-electric',
+    badge: '⚡ INSÍGNIA TROVÃO',
+    badgeEmoji: '⚡',
+    typeLabel: 'Elétrico',
+    typeColor: '#fdcb6e',
+    leader: 'Lt. Surge',
+    desc: 'O Sargento Elétrico!<br>Cuidado com seus trovões!',
+    gymLabel: '⚡ GINÁSIO DE VERMILION ⚡',
+    gymBg: 'linear-gradient(180deg,#7ec8e3 0%,#7ec8e3 54%,#76b947 54%,#4a8f3f 100%)',
+    gymFloor: 'repeating-linear-gradient(90deg,#5b8c3a 0,#5b8c3a 20px,#4a7a2e 20px,#4a7a2e 40px)',
+    team:[
+      {name:'RAICHU',sprite:'⚡',type:'Elétrico',hp:160,maxHp:160,atk:88,def:65,level:50,fainted:false,
+       moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Golpe Rápido',power:40,type:'Normal'},{name:'Surf',power:90,type:'Água'}]},
+      {name:'ELECTRODE',sprite:'💣',type:'Elétrico',hp:130,maxHp:130,atk:80,def:60,level:48,fainted:false,
+       moves:[{name:'Explosão',power:150,type:'Normal'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Tóxico',power:0,type:'Veneno'}]},
+      {name:'JOLTEON',sprite:'⚡',type:'Elétrico',hp:140,maxHp:140,atk:88,def:65,level:49,fainted:false,
+       moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Golpe Rápido',power:40,type:'Normal'},{name:'Agulhada',power:65,type:'Normal'}]},
+      {name:'MAGNETON',sprite:'🧲',type:'Elétrico/Aço',hp:120,maxHp:120,atk:75,def:80,level:47,fainted:false,
+       moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Tempestade',power:110,type:'Elétrico'},{name:'Flash Cânon',power:80,type:'Aço'},{name:'Tóxico',power:0,type:'Veneno'}]},
+      {name:'ELECTABUZZ',sprite:'🐯',type:'Elétrico',hp:145,maxHp:145,atk:83,def:70,level:48,fainted:false,
+       moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Golpe Rápido',power:40,type:'Normal'},{name:'Raio',power:110,type:'Elétrico'}]},
+    ],
+    pokemon:[
+      {id:101,name:'CHARIZARD',sprite:'🔥',type:'Fogo/Voador',color:'#e17055',hp:150,atk:90,def:75,level:45,moves:[{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Terremoto',power:80,type:'Terra'},{name:'Rajada de Fogo',power:110,type:'Fogo'}]},
+      {id:102,name:'BLASTOISE',sprite:'💧',type:'Água',color:'#74b9ff',hp:145,atk:85,def:90,level:45,moves:[{name:'Surf',power:90,type:'Água'},{name:'Blizzard',power:90,type:'Gelo'},{name:"Canhão D'Água",power:110,type:'Água'},{name:'Investida',power:50,type:'Normal'}]},
+      {id:103,name:'VENUSAUR',sprite:'🌿',type:'Planta/Veneno',color:'#00b894',hp:140,atk:82,def:83,level:45,moves:[{name:'Pétala Dança',power:90,type:'Planta'},{name:'Raio Solar',power:120,type:'Planta'},{name:'Soco Veneno',power:80,type:'Veneno'},{name:'Terremoto',power:80,type:'Terra'}]},
+      {id:104,name:'PIKACHU',sprite:'⚡',type:'Elétrico',color:'#FFCC00',hp:110,atk:80,def:55,level:40,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Golpe Rápido',power:40,type:'Normal'},{name:'Luta Corpo',power:80,type:'Lutador'}]},
+      {id:105,name:'GENGAR',sprite:'👻',type:'Fantasma/Veneno',color:'#6c5ce7',hp:130,atk:95,def:60,level:45,moves:[{name:'Bola Sombria',power:80,type:'Fantasma'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Megadreno',power:75,type:'Planta'}]},
+      {id:106,name:'DRAGONITE',sprite:'🐲',type:'Dragão/Voador',color:'#fd79a8',hp:160,atk:100,def:80,level:50,moves:[{name:'Dracômetro',power:130,type:'Dragão'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+      {id:107,name:'MACHAMP',sprite:'🥊',type:'Lutador',color:'#ff6b81',hp:145,atk:98,def:70,level:45,moves:[{name:'Força Bruta',power:120,type:'Lutador'},{name:'Soco Pedra',power:90,type:'Pedra'},{name:'Tesoura-X',power:80,type:'Normal'},{name:'Terremoto',power:80,type:'Terra'}]},
+      {id:108,name:'ALAKAZAM',sprite:'🔮',type:'Psíquico',color:'#a29bfe',hp:115,atk:93,def:45,level:45,moves:[{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Dardos Vazios',power:75,type:'Psíquico'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'}]},
+      {id:109,name:'ARCANINE',sprite:'🐺',type:'Fogo',color:'#e17055',hp:145,atk:90,def:80,level:45,moves:[{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Golpe Extremo',power:80,type:'Normal'},{name:'Cara de Coragem',power:0,type:'Normal'}]},
+      {id:110,name:'LAPRAS',sprite:'🦕',type:'Gelo/Água',color:'#74b9ff',hp:165,atk:75,def:85,level:45,moves:[{name:'Blizzard',power:90,type:'Gelo'},{name:'Surf',power:90,type:'Água'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Cantiga',power:0,type:'Normal'}]},
+      {id:111,name:'VAPOREON',sprite:'🌊',type:'Água',color:'#0984e3',hp:160,atk:75,def:80,level:44,moves:[{name:"Canhão D'Água",power:110,type:'Água'},{name:'Surf',power:90,type:'Água'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Mordida',power:60,type:'Sombrio'}]},
+      {id:112,name:'JOLTEON',sprite:'⚡',type:'Elétrico',color:'#fdcb6e',hp:125,atk:88,def:60,level:44,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Agulhada',power:65,type:'Normal'},{name:'Lança-chamas',power:90,type:'Fogo'}]},
+      {id:113,name:'GOLEM',sprite:'🪨',type:'Pedra/Terra',color:'#b2bec3',hp:140,atk:92,def:100,level:44,moves:[{name:'Detonação',power:120,type:'Pedra'},{name:'Terremoto',power:80,type:'Terra'},{name:'Avalanche',power:75,type:'Terra'},{name:'Rajada Pedra',power:50,type:'Pedra'}]},
+      {id:114,name:'STARMIE',sprite:'⭐',type:'Água/Psíquico',color:'#74b9ff',hp:120,atk:85,def:75,level:44,moves:[{name:'Surf',power:90,type:'Água'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'}]},
+      {id:115,name:'AERODACTYL',sprite:'🦅',type:'Pedra/Voador',color:'#b2bec3',hp:135,atk:92,def:65,level:46,moves:[{name:'Detonação',power:120,type:'Pedra'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Fogo-Fátuo',power:90,type:'Fogo'},{name:'Mega Golpe',power:120,type:'Normal'}]},
+      {id:116,name:'SNORLAX',sprite:'😴',type:'Normal',color:'#b2bec3',hp:200,atk:85,def:80,level:46,moves:[{name:'Mega Golpe',power:120,type:'Normal'},{name:'Terremoto',power:80,type:'Terra'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+      {id:117,name:'ELECTRODE',sprite:'💣',type:'Elétrico',color:'#fdcb6e',hp:120,atk:80,def:60,level:43,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Explosão',power:150,type:'Normal'},{name:'Raio',power:110,type:'Elétrico'},{name:'Tóxico',power:0,type:'Veneno'}]},
+      {id:118,name:'CLEFABLE',sprite:'🌙',type:'Normal/Fada',color:'#fd79a8',hp:140,atk:70,def:75,level:44,moves:[{name:'Moonblast',power:95,type:'Fada'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+    ]
+  },
+  {
+    id: 'fire',
+    name: 'GINÁSIO DE CINNABAR',
+    cssClass: 'gym-fire',
+    badge: '🔥 INSÍGNIA VULCÃO',
+    badgeEmoji: '🔥',
+    typeLabel: 'Fogo',
+    typeColor: '#e17055',
+    leader: 'Blaine',
+    desc: 'O Mestre do Fogo!<br>Seus Pokémon são incandescentes!',
+    gymLabel: '🔥 GINÁSIO DE CINNABAR 🔥',
+    gymBg: 'linear-gradient(180deg,#d35400 0%,#e17055 54%,#922b21 54%,#6e2b12 100%)',
+    gymFloor: 'repeating-linear-gradient(90deg,#7b241c 0,#7b241c 20px,#6e2b12 20px,#6e2b12 40px)',
+    team:[
+      {name:'ARCANINE',sprite:'🐺',type:'Fogo',hp:170,maxHp:170,atk:95,def:80,level:52,fainted:false,
+       moves:[{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Rajada de Fogo',power:110,type:'Fogo'},{name:'Golpe Extremo',power:80,type:'Normal'},{name:'Terremoto',power:80,type:'Terra'}]},
+      {name:'CHARIZARD',sprite:'🔥',type:'Fogo/Voador',hp:160,maxHp:160,atk:98,def:78,level:54,fainted:false,
+       moves:[{name:'Rajada de Fogo',power:110,type:'Fogo'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Dracômetro',power:130,type:'Dragão'},{name:'Terremoto',power:80,type:'Terra'}]},
+      {name:'MAGMAR',sprite:'🌋',type:'Fogo',hp:145,maxHp:145,atk:88,def:62,level:50,fainted:false,
+       moves:[{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Fogo-Fátuo',power:90,type:'Fogo'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Trovão',power:90,type:'Elétrico'}]},
+      {name:'RAPIDASH',sprite:'🦄',type:'Fogo',hp:150,maxHp:150,atk:92,def:70,level:51,fainted:false,
+       moves:[{name:'Pisoteio',power:65,type:'Normal'},{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Rajada de Fogo',power:110,type:'Fogo'},{name:'Mega Golpe',power:120,type:'Normal'}]},
+      {name:'NINETALES',sprite:'🦊',type:'Fogo',hp:148,maxHp:148,atk:82,def:75,level:51,fainted:false,
+       moves:[{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Fogo-Fátuo',power:90,type:'Fogo'},{name:'Rajada de Fogo',power:110,type:'Fogo'},{name:'Queixa',power:0,type:'Normal'}]},
+    ],
+    pokemon:[
+      {id:201,name:'BLASTOISE',sprite:'💧',type:'Água',color:'#74b9ff',hp:155,atk:88,def:95,level:47,moves:[{name:'Surf',power:90,type:'Água'},{name:'Blizzard',power:90,type:'Gelo'},{name:"Canhão D'Água",power:110,type:'Água'},{name:'Investida',power:50,type:'Normal'}]},
+      {id:202,name:'VAPOREON',sprite:'🌊',type:'Água',color:'#0984e3',hp:165,atk:77,def:83,level:46,moves:[{name:"Canhão D'Água",power:110,type:'Água'},{name:'Surf',power:90,type:'Água'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Mordida',power:60,type:'Sombrio'}]},
+      {id:203,name:'LAPRAS',sprite:'🦕',type:'Gelo/Água',color:'#74b9ff',hp:170,atk:78,def:88,level:47,moves:[{name:'Blizzard',power:90,type:'Gelo'},{name:'Surf',power:90,type:'Água'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Cantiga',power:0,type:'Normal'}]},
+      {id:204,name:'GOLEM',sprite:'🪨',type:'Pedra/Terra',color:'#b2bec3',hp:145,atk:94,def:103,level:46,moves:[{name:'Detonação',power:120,type:'Pedra'},{name:'Terremoto',power:80,type:'Terra'},{name:'Avalanche',power:75,type:'Terra'},{name:'Rajada Pedra',power:50,type:'Pedra'}]},
+      {id:205,name:'STARMIE',sprite:'⭐',type:'Água/Psíquico',color:'#74b9ff',hp:122,atk:87,def:77,level:46,moves:[{name:'Surf',power:90,type:'Água'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'}]},
+      {id:206,name:'POLIWRATH',sprite:'🐸',type:'Água/Lutador',color:'#74b9ff',hp:148,atk:85,def:90,level:46,moves:[{name:'Surf',power:90,type:'Água'},{name:'Força Bruta',power:120,type:'Lutador'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Terremoto',power:80,type:'Terra'}]},
+      {id:207,name:'SLOWBRO',sprite:'🦦',type:'Água/Psíquico',color:'#a29bfe',hp:160,atk:78,def:95,level:46,moves:[{name:'Surf',power:90,type:'Água'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Amnesia',power:0,type:'Psíquico'}]},
+      {id:208,name:'DRAGONITE',sprite:'🐲',type:'Dragão/Voador',color:'#fd79a8',hp:163,atk:102,def:83,level:52,moves:[{name:'Dracômetro',power:130,type:'Dragão'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+      {id:209,name:'GENGAR',sprite:'👻',type:'Fantasma/Veneno',color:'#6c5ce7',hp:133,atk:97,def:63,level:47,moves:[{name:'Bola Sombria',power:80,type:'Fantasma'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Megadreno',power:75,type:'Planta'}]},
+      {id:210,name:'SANDSLASH',sprite:'🦔',type:'Terra',color:'#d4ac6e',hp:142,atk:88,def:93,level:45,moves:[{name:'Terremoto',power:80,type:'Terra'},{name:'Detonação',power:120,type:'Pedra'},{name:'Corte',power:70,type:'Normal'},{name:'Rolar',power:30,type:'Pedra'}]},
+      {id:211,name:'CLOYSTER',sprite:'🦪',type:'Água/Gelo',color:'#74b9ff',hp:130,atk:82,def:115,level:46,moves:[{name:'Blizzard',power:90,type:'Gelo'},{name:'Surf',power:90,type:'Água'},{name:'Explosão',power:150,type:'Normal'},{name:'Agulhada',power:65,type:'Normal'}]},
+      {id:212,name:'ALAKAZAM',sprite:'🔮',type:'Psíquico',color:'#a29bfe',hp:118,atk:95,def:48,level:47,moves:[{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Dardos Vazios',power:75,type:'Psíquico'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'}]},
+      {id:213,name:'MACHAMP',sprite:'🥊',type:'Lutador',color:'#ff6b81',hp:148,atk:100,def:73,level:47,moves:[{name:'Força Bruta',power:120,type:'Lutador'},{name:'Soco Pedra',power:90,type:'Pedra'},{name:'Tesoura-X',power:80,type:'Normal'},{name:'Terremoto',power:80,type:'Terra'}]},
+      {id:214,name:'SNORLAX',sprite:'😴',type:'Normal',color:'#b2bec3',hp:205,atk:87,def:83,level:48,moves:[{name:'Mega Golpe',power:120,type:'Normal'},{name:'Terremoto',power:80,type:'Terra'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+      {id:215,name:'AERODACTYL',sprite:'🦅',type:'Pedra/Voador',color:'#b2bec3',hp:138,atk:94,def:68,level:48,moves:[{name:'Detonação',power:120,type:'Pedra'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Fogo-Fátuo',power:90,type:'Fogo'},{name:'Mega Golpe',power:120,type:'Normal'}]},
+      {id:216,name:'JOLTEON',sprite:'⚡',type:'Elétrico',color:'#fdcb6e',hp:128,atk:90,def:63,level:46,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Agulhada',power:65,type:'Normal'},{name:'Lança-chamas',power:90,type:'Fogo'}]},
+      {id:217,name:'HYPNO',sprite:'😵',type:'Psíquico',color:'#a29bfe',hp:148,atk:72,def:78,level:46,moves:[{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Peso Noturno',power:80,type:'Psíquico'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Sonífero',power:0,type:'Normal'}]},
+      {id:218,name:'CLEFABLE',sprite:'🌙',type:'Normal/Fada',color:'#fd79a8',hp:143,atk:72,def:78,level:46,moves:[{name:'Moonblast',power:95,type:'Fada'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+    ]
+  },
+  {
+    id: 'water',
+    name: 'GINÁSIO DE CERULEAN',
+    cssClass: 'gym-water',
+    badge: '💧 INSÍGNIA CASCATA',
+    badgeEmoji: '💧',
+    typeLabel: 'Água',
+    typeColor: '#74b9ff',
+    leader: 'Misty',
+    desc: 'A Garota do Mar!<br>Seus ataques Água são devastadores!',
+    gymLabel: '💧 GINÁSIO DE CERULEAN 💧',
+    gymBg: 'linear-gradient(180deg,#1e3799 0%,#74b9ff 54%,#0652dd 54%,#1289A7 100%)',
+    gymFloor: 'repeating-linear-gradient(90deg,#0a3d62 0,#0a3d62 20px,#1289A7 20px,#1289A7 40px)',
+    team:[
+      {name:'STARMIE',sprite:'⭐',type:'Água/Psíquico',hp:155,maxHp:155,atk:90,def:80,level:52,fainted:false,
+       moves:[{name:'Surf',power:90,type:'Água'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'}]},
+      {name:'BLASTOISE',sprite:'💧',type:'Água',hp:170,maxHp:170,atk:88,def:100,level:54,fainted:false,
+       moves:[{name:"Canhão D'Água",power:110,type:'Água'},{name:'Surf',power:90,type:'Água'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Investida',power:50,type:'Normal'}]},
+      {name:'LAPRAS',sprite:'🦕',type:'Gelo/Água',hp:180,maxHp:180,atk:80,def:92,level:51,fainted:false,
+       moves:[{name:'Blizzard',power:90,type:'Gelo'},{name:'Surf',power:90,type:'Água'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Cantiga',power:0,type:'Normal'}]},
+      {name:'VAPOREON',sprite:'🌊',type:'Água',hp:175,maxHp:175,atk:80,def:88,level:51,fainted:false,
+       moves:[{name:"Canhão D'Água",power:110,type:'Água'},{name:'Surf',power:90,type:'Água'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Mordida',power:60,type:'Sombrio'}]},
+      {name:'GYARADOS',sprite:'🐉',type:'Água/Voador',hp:165,maxHp:165,atk:100,def:79,level:52,fainted:false,
+       moves:[{name:'Surf',power:90,type:'Água'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Morder',power:60,type:'Sombrio'},{name:'Redemoinho',power:40,type:'Água'}]},
+    ],
+    pokemon:[
+      {id:301,name:'CHARIZARD',sprite:'🔥',type:'Fogo/Voador',color:'#e17055',hp:153,atk:92,def:78,level:47,moves:[{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Terremoto',power:80,type:'Terra'},{name:'Rajada de Fogo',power:110,type:'Fogo'}]},
+      {id:302,name:'VENUSAUR',sprite:'🌿',type:'Planta/Veneno',color:'#00b894',hp:143,atk:85,def:86,level:47,moves:[{name:'Pétala Dança',power:90,type:'Planta'},{name:'Raio Solar',power:120,type:'Planta'},{name:'Soco Veneno',power:80,type:'Veneno'},{name:'Terremoto',power:80,type:'Terra'}]},
+      {id:303,name:'RAICHU',sprite:'⚡',type:'Elétrico',color:'#FFCC00',hp:132,atk:90,def:68,level:46,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Golpe Rápido',power:40,type:'Normal'},{name:'Surf',power:90,type:'Água'}]},
+      {id:304,name:'ELECTRODE',sprite:'💣',type:'Elétrico',color:'#fdcb6e',hp:122,atk:82,def:63,level:45,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Explosão',power:150,type:'Normal'},{name:'Raio',power:110,type:'Elétrico'},{name:'Tóxico',power:0,type:'Veneno'}]},
+      {id:305,name:'JOLTEON',sprite:'⚡',type:'Elétrico',color:'#fdcb6e',hp:128,atk:90,def:63,level:46,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Agulhada',power:65,type:'Normal'},{name:'Lança-chamas',power:90,type:'Fogo'}]},
+      {id:306,name:'MAGNETON',sprite:'🧲',type:'Elétrico/Aço',color:'#fdcb6e',hp:122,atk:77,def:83,level:45,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Tempestade',power:110,type:'Elétrico'},{name:'Flash Cânon',power:80,type:'Aço'},{name:'Tóxico',power:0,type:'Veneno'}]},
+      {id:307,name:'DRAGONITE',sprite:'🐲',type:'Dragão/Voador',color:'#fd79a8',hp:163,atk:103,def:82,level:52,moves:[{name:'Dracômetro',power:130,type:'Dragão'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+      {id:308,name:'MACHAMP',sprite:'🥊',type:'Lutador',color:'#ff6b81',hp:148,atk:100,def:73,level:47,moves:[{name:'Força Bruta',power:120,type:'Lutador'},{name:'Soco Pedra',power:90,type:'Pedra'},{name:'Tesoura-X',power:80,type:'Normal'},{name:'Terremoto',power:80,type:'Terra'}]},
+      {id:309,name:'ALAKAZAM',sprite:'🔮',type:'Psíquico',color:'#a29bfe',hp:118,atk:95,def:48,level:47,moves:[{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Dardos Vazios',power:75,type:'Psíquico'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'}]},
+      {id:310,name:'GENGAR',sprite:'👻',type:'Fantasma/Veneno',color:'#6c5ce7',hp:133,atk:97,def:63,level:47,moves:[{name:'Bola Sombria',power:80,type:'Fantasma'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Megadreno',power:75,type:'Planta'}]},
+      {id:311,name:'ARCANINE',sprite:'🐺',type:'Fogo',color:'#e17055',hp:148,atk:93,def:83,level:47,moves:[{name:'Lança-Chamas',power:90,type:'Fogo'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Golpe Extremo',power:80,type:'Normal'},{name:'Cara de Coragem',power:0,type:'Normal'}]},
+      {id:312,name:'GOLEM',sprite:'🪨',type:'Pedra/Terra',color:'#b2bec3',hp:143,atk:94,def:103,level:47,moves:[{name:'Detonação',power:120,type:'Pedra'},{name:'Terremoto',power:80,type:'Terra'},{name:'Avalanche',power:75,type:'Terra'},{name:'Rajada Pedra',power:50,type:'Pedra'}]},
+      {id:313,name:'SNORLAX',sprite:'😴',type:'Normal',color:'#b2bec3',hp:205,atk:87,def:83,level:48,moves:[{name:'Mega Golpe',power:120,type:'Normal'},{name:'Terremoto',power:80,type:'Terra'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+      {id:314,name:'AERODACTYL',sprite:'🦅',type:'Pedra/Voador',color:'#b2bec3',hp:138,atk:94,def:68,level:48,moves:[{name:'Detonação',power:120,type:'Pedra'},{name:'Asa de Aço',power:70,type:'Aço'},{name:'Fogo-Fátuo',power:90,type:'Fogo'},{name:'Mega Golpe',power:120,type:'Normal'}]},
+      {id:315,name:'CLEFABLE',sprite:'🌙',type:'Normal/Fada',color:'#fd79a8',hp:143,atk:73,def:78,level:46,moves:[{name:'Moonblast',power:95,type:'Fada'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Trovão',power:90,type:'Elétrico'},{name:'Fogo-Fátuo',power:90,type:'Fogo'}]},
+      {id:316,name:'SLOWBRO',sprite:'🦦',type:'Água/Psíquico',color:'#a29bfe',hp:162,atk:80,def:98,level:47,moves:[{name:'Surf',power:90,type:'Água'},{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Blizzard',power:90,type:'Gelo'},{name:'Amnesia',power:0,type:'Psíquico'}]},
+      {id:317,name:'HYPNO',sprite:'😵',type:'Psíquico',color:'#a29bfe',hp:150,atk:73,def:80,level:46,moves:[{name:'Psicocinese',power:90,type:'Psíquico'},{name:'Peso Noturno',power:80,type:'Psíquico'},{name:'Raio de Gelo',power:90,type:'Gelo'},{name:'Sonífero',power:0,type:'Normal'}]},
+      {id:318,name:'PIKACHU',sprite:'⚡',type:'Elétrico',color:'#FFCC00',hp:113,atk:83,def:58,level:42,moves:[{name:'Trovão',power:90,type:'Elétrico'},{name:'Raio',power:110,type:'Elétrico'},{name:'Golpe Rápido',power:40,type:'Normal'},{name:'Surf',power:90,type:'Água'}]},
+    ]
+  }
+];
+
+let currentGym = null;
+let POKEMON_DB = [];
+let GYM_LEADER = null;
+
+let selected=[],playerTeam=[],gymTeam=[];
+let activePlayerIdx=0,activeEnemyIdx=0,battleLocked=false,runAttempts=0;
+
+const ITEMS=[
+  {id:"potion",    name:"Pocao",     icon:"🧪", heal:20,  desc:"Restaura 20 HP",   count:3},
+  {id:"superpotion",name:"Super P.", icon:"💊", heal:50,  desc:"Restaura 50 HP",   count:2},
+  {id:"hyperpotion",name:"Hiper P.", icon:"💉", heal:100, desc:"Restaura 100 HP",  count:1},
+  {id:"maxpotion", name:"Max P.",    icon:"🌟", heal:9999,desc:"Restaura HP total", count:1},
+  {id:"revive",    name:"Reviver",   icon:"♻️", heal:0,   desc:"Revive c/ 50% HP", count:1, isRevive:true},
+];
+let inventory=[];
+
+function initInventory(){inventory=ITEMS.map(i=>({...i}));renderInventory();}
+
+function renderInventory(){
+  const container=document.getElementById("inv-items");
+  if(!container)return;
+  container.innerHTML="";
+  inventory.forEach((item,idx)=>{
+    const div=document.createElement("div");
+    const depleted=item.count<=0;
+    const locked=battleLocked;
+    div.className="inv-item"+(depleted?" depleted":locked?" locked":"");
+    div.innerHTML=`<span class="ii-icon">${item.icon}</span><span class="ii-name">${item.name}</span><span class="ii-count${item.count===1&&!depleted?" low":""}">${depleted?"—":"x"+item.count}</span><div class="inv-item-tooltip">${item.desc}</div>`;
+    if(!depleted&&!locked){div.onclick=()=>useItem(idx);}
+    container.appendChild(div);
+  });
+}
+
+function useItem(idx){
+  if(battleLocked)return;
+  const item=inventory[idx];
+  if(!item||item.count<=0)return;
+  const p=playerTeam[activePlayerIdx];
+  if(item.isRevive){openRevivePicker(idx);return;}
+  if(p.hp>=p.maxHp){addMsg(p.name+" ja esta com HP cheio!");return;}
+  lockUI();
+  item.count--;
+  const healed=Math.min(item.heal,p.maxHp-p.hp);
+  p.hp=Math.min(p.maxHp,p.hp+item.heal);
+  updateHpBar("player",p.hp,p.maxHp);
+  spawnHealPopup(healed);
+  addMsg("Usou "+item.icon+" "+item.name+"!");
+  addMsg(p.name+" recuperou "+healed+" HP!");
+  renderInventory();
+  setTimeout(()=>enemyTurn(),900);
+}
+
+function openRevivePicker(itemIdx){
+  const fainted=playerTeam.filter(pk=>pk.fainted);
+  if(fainted.length===0){addMsg("Nenhum Pokemon desmaiado!");return;}
+  const panel=document.getElementById("switch-panel");
+  const grid=document.getElementById("switch-grid");
+  document.getElementById("switch-title").textContent="USAR REVIVER EM:";
+  panel.classList.add("visible");grid.innerHTML="";
+  playerTeam.forEach((pk,i)=>{
+    if(!pk.fainted)return;
+    const btn=document.createElement("button");btn.className="switch-btn";
+    btn.innerHTML=`<div style="font-size:24px">${pk.sprite}</div><div style="font-size:5px;margin-top:2px;">${pk.name}</div><div style="font-size:5px;color:#e17055">DESMAIADO</div>`;
+    btn.onclick=()=>{
+      panel.classList.remove("visible");
+      lockUI();
+      const item=inventory[itemIdx];item.count--;
+      pk.fainted=false;pk.hp=Math.floor(pk.maxHp*0.5);
+      renderTeamStrip();updateHpBar("player",playerTeam[activePlayerIdx].hp,playerTeam[activePlayerIdx].maxHp);
+      addMsg("Usou "+item.icon+" Reviver em "+pk.name+"!");
+      addMsg(pk.name+" foi revivido com "+pk.hp+" HP!");
+      renderInventory();
+      setTimeout(()=>enemyTurn(),900);
+    };
+    grid.appendChild(btn);
+  });
+  const cancel=document.createElement("button");cancel.className="switch-btn";
+  cancel.innerHTML=`<div style="font-size:24px">✖</div><div style="font-size:5px;margin-top:2px;">CANCELAR</div>`;
+  cancel.onclick=()=>{panel.classList.remove("visible");};grid.appendChild(cancel);
+}
+
+function spawnHealPopup(amount){
+  const arena=document.getElementById("battle-arena");
+  const pop=document.createElement("div");
+  pop.className="heal-popup";
+  pop.textContent="+"+amount+" HP";
+  pop.style.left="120px";pop.style.top="260px";
+  arena.appendChild(pop);
+  setTimeout(()=>pop.remove(),1100);
+}
+
+function showIntro(){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('intro-screen').classList.add('active');selected=[];currentGym=null;}
+
+function showGymSelect(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('gym-screen').classList.add('active');
+  renderGymCards();
+}
+
+function renderGymCards(){
+  const row=document.getElementById('gym-cards-row');
+  row.innerHTML='';
+  GYMS.forEach(gym=>{
+    const card=document.createElement('div');
+    card.className='gym-card '+gym.cssClass;
+    const teamPrev=gym.team.slice(0,5).map(p=>`<span class="gym-mini-sprite">${p.sprite}</span>`).join('');
+    card.innerHTML=`
+      <span class="gym-card-badge">${gym.badgeEmoji}</span>
+      <div class="gym-card-name">${gym.name}</div>
+      <div class="gym-card-leader">Líder: ${gym.leader}</div>
+      <span class="gym-card-type" style="background:${gym.typeColor}22;color:${gym.typeColor};border:1px solid ${gym.typeColor}55">${gym.typeLabel}</span>
+      <div class="gym-card-desc">${gym.desc}</div>
+      <div class="gym-card-team">${teamPrev}</div>
+    `;
+    card.onclick=()=>selectGym(gym.id);
+    row.appendChild(card);
+  });
+}
+
+function selectGym(gymId){
+  currentGym=GYMS.find(g=>g.id===gymId);
+  if(!currentGym)return;
+  POKEMON_DB=currentGym.pokemon;
+  GYM_LEADER={name:'Líder '+currentGym.leader, badge:currentGym.badge, team:currentGym.team};
+  // update gym label in battle screen
+  document.querySelector('.gym-label').textContent=currentGym.gymLabel;
+  document.getElementById('battle-arena').style.background=currentGym.gymBg;
+  document.querySelector('.gym-floor').style.background=currentGym.gymFloor;
+  showSelect();
+}
+
+function showSelect(){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('select-screen').classList.add('active');selected=[];renderGrid();updateFooter();}
+
+function renderGrid(){
+  const g=document.getElementById('pokemon-grid');g.innerHTML='';
+  POKEMON_DB.forEach((p,i)=>{
+    const d=document.createElement('div');d.className='poke-card'+(selected.includes(i)?' selected':'');d.onclick=()=>toggleSelect(i,d);
+    const tc=typeColors[p.type.split('/')[0]]||'#888';
+    d.innerHTML=`<span class="poke-sprite">${p.sprite}</span><span class="poke-name">${p.name}</span><span class="type-badge" style="background:${tc}22;color:${tc};border:1px solid ${tc}44">${p.type}</span>`;
+    g.appendChild(d);
+  });
+}
+function toggleSelect(idx,el){
+  if(selected.includes(idx)){selected=selected.filter(i=>i!==idx);el.classList.remove('selected');}
+  else{if(selected.length>=6)return;selected.push(idx);el.classList.add('selected');}
+  updateFooter();
+}
+function updateFooter(){
+  document.getElementById('count-display').textContent=`${selected.length} / 6 selecionados`;
+  for(let i=0;i<6;i++){const s=document.getElementById('slot-'+i);if(selected[i]!==undefined){s.textContent=POKEMON_DB[selected[i]].sprite;s.classList.add('filled');}else{s.textContent='';s.classList.remove('filled');}}
+  const b=document.getElementById('btn-fight');if(selected.length===6)b.classList.add('ready');else b.classList.remove('ready');
+}
+function deepCopy(o){return JSON.parse(JSON.stringify(o));}
+
+function startBattle(){
+  playerTeam=selected.map(i=>{const p=deepCopy(POKEMON_DB[i]);p.maxHp=p.hp;p.fainted=false;return p;});
+  gymTeam=deepCopy(currentGym.team);
+  activePlayerIdx=0;activeEnemyIdx=0;battleLocked=false;runAttempts=0;initInventory();
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('battle-screen').classList.add('active');
+  document.getElementById('switch-panel').classList.remove('visible');
+  renderBattleUI();clearMsg();
+  addMsg(GYM_LEADER.name+' quer batalhar!');
+  setTimeout(()=>addMsg('Vá, '+gymTeam[0].name+'!'),700);
+  setTimeout(()=>{addMsg('Vá, '+playerTeam[0].name+'!');setSideBtns(true);},1400);
+}
+
+function setSideBtns(en){document.getElementById('btn-switch').disabled=!en;document.getElementById('btn-run').disabled=!en;}
+
+function effMultiplierLabel(mult) {
+  if(mult===0) return {text:'IMUNE!',cls:'eff-immune'};
+  if(mult>=4) return {text:'4x SUPER!',cls:'eff-super'};
+  if(mult>=2) return {text:'2x SUPER!',cls:'eff-super'};
+  if(mult<=0.25) return {text:'0.25x fraco',cls:'eff-weak'};
+  if(mult<=0.5) return {text:'0.5x fraco',cls:'eff-weak'};
+  return null;
+}
+
+function updateEffectiveness(){
+  const p=playerTeam[activePlayerIdx];
+  const e=gymTeam[activeEnemyIdx];
+  const eTypes=parseTypes(e.type);
+  const effDiv=document.getElementById('eff-display');
+  effDiv.innerHTML='';
+  let anySpecial=false;
+  p.moves.forEach(m=>{
+    if(!m.power) return;
+    const mult=getEffectiveness(m.type,eTypes);
+    const lbl=effMultiplierLabel(mult);
+    if(lbl){
+      anySpecial=true;
+      const sp=document.createElement('span');
+      sp.className='eff-badge '+lbl.cls;
+      sp.textContent=m.name.split(' ')[0]+': '+lbl.text;
+      effDiv.appendChild(sp);
+    }
+  });
+  if(!anySpecial){effDiv.textContent='Normal (1x)';}
+}
+
+function updateMoveButtons(){
+  const p=playerTeam[activePlayerIdx];
+  const e=gymTeam[activeEnemyIdx];
+  const eTypes=parseTypes(e.type);
+  p.moves.forEach((m,i)=>{
+    const btn=document.getElementById('m'+i);
+    const tc=typeColors[m.type]||'#888';
+    const mult=m.power?getEffectiveness(m.type,eTypes):1;
+    const lbl=effMultiplierLabel(mult);
+    let effLine='';
+    if(m.power&&lbl){
+      const col=lbl.cls==='eff-super'?'#00e5a0':lbl.cls==='eff-immune'?'#888':'#ff8c69';
+      effLine=`<span class="move-eff-line" style="color:${col}">${lbl.text}</span>`;
+    }
+    btn.innerHTML=`${m.name}<span class="move-type-line" style="color:${tc}">${m.type}${m.power?' | '+m.power:'| —'}</span>${effLine}`;
+    if(lbl&&lbl.cls==='eff-super')btn.style.borderColor='#00b894';
+    else if(lbl&&lbl.cls==='eff-immune')btn.style.borderColor='#555';
+    else if(lbl&&lbl.cls==='eff-weak')btn.style.borderColor='#e17055';
+    else btn.style.borderColor='#555';
+  });
+}
+
+function renderBattleUI(){
+  const p=playerTeam[activePlayerIdx];
+  const e=gymTeam[activeEnemyIdx];
+  document.getElementById('player-sprite').textContent=p.sprite;
+  document.getElementById('player-name').textContent=p.name;
+  document.getElementById('player-lv').textContent='Nv.'+p.level;
+  updateHpBar('player',p.hp,p.maxHp);
+  updateEnemyCard(e);
+  updateMoveButtons();
+  updateEffectiveness();
+  renderTeamStrip();
+  document.getElementById('battle-actions').classList.remove('hidden');
+}
+
+function updateEnemyCard(e){
+  document.getElementById('enemy-sprite').textContent=e.sprite;
+  document.getElementById('enemy-name').textContent=e.name;
+  document.getElementById('enemy-lv').textContent='Nv.'+e.level;
+  const types=parseTypes(e.type);
+  const tb=document.getElementById('enemy-type-badge');
+  const tc=typeColors[types[0]]||'#888';
+  tb.textContent=e.type;tb.style.background=tc+'33';tb.style.color=tc;tb.style.border='1px solid '+tc+'55';
+  document.getElementById('e-atk').textContent=e.atk;
+  document.getElementById('e-def').textContent=e.def;
+  updateHpBar('enemy',e.hp,e.maxHp);
+}
+
+function updateHpBar(who,hp,max){
+  const pct=Math.max(0,Math.round(hp/max*100));
+  const bar=document.getElementById(who+'-hp-bar');
+  bar.style.width=pct+'%';
+  bar.style.background=pct>50?'var(--green)':pct>25?'#fdcb6e':'var(--red)';
+  document.getElementById(who+'-hp-text').textContent='HP: '+Math.max(0,hp)+'/'+max;
+}
+
+function renderTeamStrip(){
+  const s=document.getElementById('team-strip');s.innerHTML='';
+  playerTeam.forEach((p,i)=>{const d=document.createElement('div');d.className='team-dot'+(p.fainted?' fainted':' alive')+(i===activePlayerIdx?' active':'');d.textContent=p.sprite;s.appendChild(d);});
+}
+
+function spawnDmgPopup(dmg, mult, isEnemy) {
+  const arena=document.getElementById('battle-arena');
+  const pop=document.createElement('div');
+  pop.className='dmg-popup';
+  let col='#fff',prefix='';
+  if(mult>=2){col='#00e5a0';prefix='⚡';}
+  else if(mult===0){col='#aaa';prefix='✗';}
+  else if(mult<=0.5){col='#ff8c69';prefix='↓';}
+  pop.style.color=col;
+  pop.textContent=prefix+(dmg>0?'-'+dmg:'MISS');
+  pop.style.left=isEnemy?'480px':'120px';
+  pop.style.top=isEnemy?'160px':'280px';
+  arena.appendChild(pop);
+  setTimeout(()=>pop.remove(),1000);
+}
+
+let msgQueue=[],msgBusy=false;
+function clearMsg(){document.getElementById('battle-msg').innerHTML='';msgQueue=[];msgBusy=false;}
+function addMsg(text){msgQueue.push(text);if(!msgBusy)flushMsg();}
+function flushMsg(){if(!msgQueue.length){msgBusy=false;return;}msgBusy=true;const msg=msgQueue.shift();const div=document.getElementById('battle-msg');const line=document.createElement('div');line.className='msg-line';line.textContent='▶ '+msg;div.appendChild(line);if(div.children.length>4)div.removeChild(div.firstChild);setTimeout(flushMsg,780);}
+
+function calcDmg(atk,def,power,mult){
+  if(!power||mult===0)return 0;
+  const base=Math.floor((atk*power)/(def*2));
+  return Math.max(1,Math.floor(base*(0.85+Math.random()*0.15)*mult));
+}
+
+function lockUI(){battleLocked=true;document.getElementById('battle-actions').classList.add('hidden');setSideBtns(false);renderInventory();}
+function unlockUI(){battleLocked=false;document.getElementById('battle-actions').classList.remove('hidden');setSideBtns(true);updateMoveButtons();updateEffectiveness();renderInventory();}
+
+function useMove(idx){
+  if(battleLocked)return;lockUI();
+  const p=playerTeam[activePlayerIdx];const e=gymTeam[activeEnemyIdx];
+  const move=p.moves[idx];
+  const eTypes=parseTypes(e.type);
+  const mult=move.power?getEffectiveness(move.type,eTypes):1;
+  const dmg=calcDmg(p.atk,e.def,move.power,mult);
+  const ps=document.getElementById('player-sprite');ps.classList.add('attack');setTimeout(()=>ps.classList.remove('attack'),450);
+  setTimeout(()=>{
+    addMsg(p.name+' usou '+move.name+'!');
+    if(move.power>0){
+      if(mult===0){addMsg('Não afeta '+e.name+'!');}
+      else if(mult>=2){addMsg('É super eficaz! ('+mult+'x)');}
+      else if(mult<1){addMsg('Não é muito eficaz... ('+mult+'x)');}
+      e.hp=Math.max(0,e.hp-dmg);updateHpBar('enemy',e.hp,e.maxHp);
+      spawnDmgPopup(dmg,mult,true);
+      const es=document.getElementById('enemy-sprite');
+      if(mult>=2){es.classList.add('flash-super');}else{es.classList.add('flash');}
+      setTimeout(()=>{es.classList.remove('flash-super','flash');},800);
+      if(mult>0&&dmg>0)addMsg('Causou '+dmg+' de dano!');
+    }else{addMsg(move.name+' sem efeito aqui...');}
+    setTimeout(()=>{
+      if(e.hp<=0){
+        e.fainted=true;document.getElementById('enemy-sprite').classList.add('faint');addMsg(e.name+' desmaiou!');
+        setTimeout(()=>{
+          document.getElementById('enemy-sprite').classList.remove('faint');
+          const next=gymTeam.findIndex((g,i)=>i>activeEnemyIdx&&!g.fainted);
+          if(next===-1){setTimeout(showVictory,1000);}
+          else{activeEnemyIdx=next;addMsg(GYM_LEADER.name+' enviou '+gymTeam[next].name+'!');setTimeout(()=>{updateEnemyCard(gymTeam[next]);document.getElementById('enemy-move-hint').textContent='Último golpe: —';unlockUI();},1200);}
+        },800);
+      }else{enemyTurn();}
+    },900);
+  },300);
+}
+
+function enemyTurn(){
+  const p=playerTeam[activePlayerIdx];const e=gymTeam[activeEnemyIdx];
+  const pTypes=parseTypes(p.type);
+  const usable=e.moves.filter(m=>m.power>0);
+  let bestMove=usable[0];let bestMult=0;
+  usable.forEach(m=>{const mult=getEffectiveness(m.type,pTypes);if(mult>bestMult){bestMult=mult;bestMove=m;}});
+  if(Math.random()<0.35&&usable.length>1)bestMove=usable[Math.floor(Math.random()*usable.length)];
+  const move=bestMove||e.moves[0];
+  const mult=move.power?getEffectiveness(move.type,pTypes):1;
+  const dmg=calcDmg(e.atk,p.def,move.power,mult);
+  setTimeout(()=>{
+    addMsg(e.name+' usou '+move.name+'!');
+    document.getElementById('enemy-move-hint').textContent='Último: '+move.name+(mult>=2?' ⚡SUPER!':mult===0?' ✗IMUNE':mult<1?' ↓fraco':'');
+    if(mult===0){addMsg('Não afeta '+p.name+'!');}
+    else if(mult>=2){addMsg('É super eficaz contra você! ('+mult+'x)');}
+    else if(mult<1){addMsg('Não foi muito eficaz... ('+mult+'x)');}
+    p.hp=Math.max(0,p.hp-dmg);updateHpBar('player',p.hp,p.maxHp);
+    spawnDmgPopup(dmg,mult,false);
+    const ps=document.getElementById('player-sprite');ps.classList.add('shake');setTimeout(()=>ps.classList.remove('shake'),600);
+    if(mult>0&&dmg>0)addMsg('Causou '+dmg+' de dano!');
+    setTimeout(()=>{
+      if(p.hp<=0){
+        p.fainted=true;document.getElementById('player-sprite').classList.add('faint');addMsg(p.name+' desmaiou!');renderTeamStrip();
+        setTimeout(()=>{
+          document.getElementById('player-sprite').classList.remove('faint');
+          if(playerTeam.filter(pk=>!pk.fainted).length===0){setTimeout(showDefeat,800);}
+          else{openSwitch(true);}
+        },900);
+      }else{renderTeamStrip();unlockUI();}
+    },900);
+  },420);
+}
+
+function openSwitch(forced){
+  const panel=document.getElementById('switch-panel');const grid=document.getElementById('switch-grid');
+  document.getElementById('switch-title').textContent=forced?'⚠ ESCOLHA O PRÓXIMO!':'TROCAR POKÉMON';
+  panel.classList.add('visible');grid.innerHTML='';
+  const e=gymTeam[activeEnemyIdx];const eTypes=parseTypes(e.type);
+  playerTeam.forEach((pk,i)=>{
+    const btn=document.createElement('button');btn.className='switch-btn';btn.disabled=pk.fainted||i===activePlayerIdx;
+    const hpPct=pk.hp/pk.maxHp;const hpCol=hpPct>0.5?'var(--green)':hpPct>0.25?'#fdcb6e':'var(--red)';
+    let typeAdv='';
+    const pkTypes=parseTypes(pk.type);
+    let bestAdv=0;pk.moves.forEach(m=>{if(m.power){const mult=getEffectiveness(m.type,eTypes);if(mult>bestAdv)bestAdv=mult;}});
+    if(bestAdv>=2)typeAdv=`<div style="font-size:4px;color:#00e5a0;margin-top:2px;">⚡ Vantagem de tipo!</div>`;
+    else if(bestAdv===0)typeAdv=`<div style="font-size:4px;color:#ff8c69;margin-top:2px;">⚠ Sem vantagem</div>`;
+    btn.innerHTML=`<div style="font-size:24px">${pk.sprite}</div><div style="font-size:5px;margin-top:2px;">${pk.name}</div><div style="font-size:5px;color:${hpCol}">HP: ${Math.max(0,pk.hp)}/${pk.maxHp}</div>${typeAdv}`;
+    btn.onclick=()=>switchTo(i,forced);grid.appendChild(btn);
+  });
+  if(!forced){
+    const cancel=document.createElement('button');cancel.className='switch-btn';
+    cancel.innerHTML='<div style="font-size:24px">✖</div><div style="font-size:5px;margin-top:2px;">CANCELAR</div>';
+    cancel.onclick=()=>{panel.classList.remove('visible');unlockUI();};grid.appendChild(cancel);
+  }
+}
+
+function switchTo(idx,forced){
+  document.getElementById('switch-panel').classList.remove('visible');
+  activePlayerIdx=idx;addMsg('Vá, '+playerTeam[idx].name+'!');
+  setTimeout(()=>{renderBattleUI();if(forced){unlockUI();}else{enemyTurn();}},700);
+}
+
+function tryRun(){
+  if(battleLocked)return;lockUI();runAttempts++;
+  if(Math.random()<0.4||runAttempts>3){
+    addMsg('Você fugiu da batalha!');setTimeout(()=>{addMsg('Covarde! O ginásio permanece!');setTimeout(showDefeat,1200);},900);
+  }else{addMsg('Não conseguiu fugir!');setTimeout(()=>enemyTurn(),900);}
+}
+
+function showVictory(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const rs=document.getElementById('result-screen');rs.className='screen active victory';
+  document.getElementById('result-trophy').textContent='🏆';document.getElementById('result-title').textContent='VITÓRIA!';
+  const def=gymTeam.filter(g=>g.fainted).length;const surv=playerTeam.filter(p=>!p.fainted).length;
+  document.getElementById('result-sub').innerHTML=`Você venceu ${GYM_LEADER.name}!<br>Derrotou ${def}/${gymTeam.length} Pokémon inimigos.<br>${surv} Pokémon sobreviveram na equipe.<br><br>Recebeu: ${currentGym.badge}`;
+}
+function showDefeat(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const rs=document.getElementById('result-screen');rs.className='screen active defeat';
+  document.getElementById('result-trophy').textContent='💀';document.getElementById('result-title').textContent='DERROTA...';
+  document.getElementById('result-sub').innerHTML=`Seus Pokémon não aguentaram...<br>${GYM_LEADER.name} foi muito forte!<br><br>Estude a tabela de tipos e tente novamente!`;
+}
+</script>
